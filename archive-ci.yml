@@ -1,0 +1,37 @@
+name: Test packaged Terminus
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Extract published archives
+        run: |
+          python -m zipfile -e Terminus_Source.zip extracted
+          python -m zipfile -e terminus-consent-gate.zip consent-lab
+      - name: Validate packaged app
+        working-directory: extracted/terminus-python
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+          python -m unittest discover -s tests -v
+          python -m unittest discover -s desktop/tests -v
+          python -m desktop --check
+      - name: Validate consent simulator
+        working-directory: consent-lab
+        run: python -m unittest -v
+
